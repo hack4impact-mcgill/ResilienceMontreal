@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { GrantDistributions } from "./grant-distributions";
 import { ColumnDef } from "@tanstack/react-table";
 
 import { DataTable } from "@/components/data-table/DataTable";
@@ -19,15 +20,6 @@ import {
 import { api } from "~/trpc/react";
 import { grantFields } from "./grant-fields";
 
-type PoolRow = {
-  id: number;
-  fundPoolId: number | null;
-  category: string;
-  allocated: number;
-  spent: number;
-  remaining: number;
-};
-
 type ExpenseRow = {
   id: number;
   expenseId: number;
@@ -37,36 +29,6 @@ type ExpenseRow = {
   fundPoolCategory: string;
   amount: number;
 };
-
-const poolColumns: ColumnDef<PoolRow>[] = [
-  {
-    accessorKey: "category",
-    header: "FUND POOL",
-    cell: ({ row }) =>
-      row.original.fundPoolId ? (
-        <EntityLink href={`/fund-pools/${row.original.fundPoolId}`}>
-          {row.original.category}
-        </EntityLink>
-      ) : (
-        "Uncategorized"
-      ),
-  },
-  {
-    accessorKey: "allocated",
-    header: "ALLOCATED",
-    cell: ({ row }) => formatMoney(row.original.allocated),
-  },
-  {
-    accessorKey: "spent",
-    header: "SPENT",
-    cell: ({ row }) => formatMoney(row.original.spent),
-  },
-  {
-    accessorKey: "remaining",
-    header: "REMAINING",
-    cell: ({ row }) => formatMoney(row.original.remaining),
-  },
-];
 
 const expenseColumns: ColumnDef<ExpenseRow>[] = [
   {
@@ -102,23 +64,6 @@ export function GrantDetail({ id }: { id: number }) {
     isError,
     error,
   } = api.grant.getById.useQuery({ id }, { retry: false });
-
-  const poolRows: PoolRow[] = React.useMemo(
-    () =>
-      (grant?.distributions ?? []).map((d) => {
-        const allocated = Number(d.amount);
-        const spent = Number(d.spentAmount);
-        return {
-          id: d.id,
-          fundPoolId: d.fundPool?.id ?? null,
-          category: d.fundPool?.category ?? "",
-          allocated,
-          spent,
-          remaining: allocated - spent,
-        };
-      }),
-    [grant?.distributions],
-  );
 
   const expenseRows: ExpenseRow[] = React.useMemo(
     () =>
@@ -158,14 +103,7 @@ export function GrantDetail({ id }: { id: number }) {
       <DetailNotes label={notes.label} value={notes.value} />
 
       <DetailSection title="Fund pool distributions">
-        <DataTable
-          columns={poolColumns}
-          data={poolRows}
-          getRowHref={(row) =>
-            row.fundPoolId ? `/fund-pools/${row.fundPoolId}` : "/fund-pools"
-          }
-          emptyMessage="This grant is not distributed to any fund pool."
-        />
+        <GrantDistributions grant={grant} />
       </DetailSection>
 
       <DetailSection title="Linked expenses">

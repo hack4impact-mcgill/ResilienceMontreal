@@ -1,3 +1,4 @@
+import { saveGrantDistributions } from "~/server/api/lib/grant-distributions";
 import { z } from "zod";
 import {
   createTRPCRouter,
@@ -103,6 +104,48 @@ export const grantRouter = createTRPCRouter({
   update: protectedProcedure
     .input(updateGrantFullSchema)
     .mutation(async ({ ctx, input }) => {
+      if (input.distributions !== undefined) {
+        if (
+          Object.keys(input).some(
+            (key) =>
+              key !== "id" &&
+              key !== "distributions" &&
+              key !== "expectedUpdatedAt",
+          )
+        )
+          throw new TRPCError({
+            code: "BAD_REQUEST",
+            message: "Save distribution changes separately from grant details.",
+          });
+        if (!input.expectedUpdatedAt)
+          throw new TRPCError({
+            code: "BAD_REQUEST",
+            message: "Refresh the grant before editing distributions.",
+          });
+        try {
+          return await ctx.db.$transaction(
+            (tx) =>
+              saveGrantDistributions(
+                tx,
+                input.id,
+                input.distributions!,
+                input.expectedUpdatedAt!,
+              ),
+            { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
+          );
+        } catch (error) {
+          if (
+            error instanceof Prisma.PrismaClientKnownRequestError &&
+            error.code === "P2034"
+          )
+            throw new TRPCError({
+              code: "CONFLICT",
+              message:
+                "The grant or its spending changed. Refresh and try again.",
+            });
+          throw error;
+        }
+      }
       const {
         id,
         amount: newAmountRaw,
@@ -192,7 +235,7 @@ export const grantRouter = createTRPCRouter({
           throw new TRPCError({
             code: "CONFLICT",
             message:
-              "Multiple distributions found for grant (splitting not supported)",
+              "Edit this grant through the Fund pool distributions section.",
           });
         }
 
@@ -238,6 +281,21 @@ export const grantRouter = createTRPCRouter({
         } else {
           // there is an existing single distribution
           const dist = distributions[0];
+          if (amountToSet.lt(dist.spentAmount))
+            throw new TRPCError({
+              code: "BAD_REQUEST",
+              message: "A distribution cannot be less than its spent amount.",
+            });
+          if (
+            dist.spentAmount.gt(0) &&
+            newFundPoolId !== undefined &&
+            newFundPoolId !== dist.fundPoolId
+          )
+            throw new TRPCError({
+              code: "BAD_REQUEST",
+              message:
+                "The fund pool cannot change after spending has occurred.",
+            });
           const currentFundPoolId = dist.fundPoolId;
           if (currentFundPoolId == null)
             throw new TRPCError({

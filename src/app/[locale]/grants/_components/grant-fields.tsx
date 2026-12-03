@@ -59,6 +59,8 @@ export function grantFields(
     draft: GrantDraft;
     setDraft: (patch: Partial<GrantDraft>) => void;
     fundPools: FundPool[];
+    // category and amount move money between pools: bookkeepers and admins only
+    canMoveMoney: boolean;
   },
 ): { fields: DetailField[]; notes: DetailField } {
   const meta = parseGrantMeta(grant.description);
@@ -105,7 +107,7 @@ export function grantFields(
       {
         label: "Category",
         value: isSplit ? splitSummary : metaString("category"),
-        input: edit && !isSplit && (
+        input: edit && edit.canMoveMoney && !isSplit && (
           <select
             value={edit.draft.fundPoolId}
             onChange={(e) => edit.setDraft({ fundPoolId: e.target.value })}
@@ -146,7 +148,8 @@ export function grantFields(
       {
         label: "Total amount",
         value: formatMoney(grant.totalAmount),
-        input: isSplit ? undefined : text("amount", "number"),
+        input:
+          edit?.canMoveMoney && !isSplit ? text("amount", "number") : undefined,
       },
       { label: "Unassigned", value: formatMoney(grant.unassignedAmount) },
       { label: "Spent", value: formatMoney(spent) },

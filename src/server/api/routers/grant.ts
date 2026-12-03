@@ -104,6 +104,24 @@ export const grantRouter = createTRPCRouter({
   update: protectedProcedure
     .input(updateGrantFullSchema)
     .mutation(async ({ ctx, input }) => {
+      // Moving money between fund pools follows the fund pool rules
+      // (bookkeeperProcedure); other grant fields stay open to any signed-in user.
+      if (
+        input.distributions !== undefined ||
+        input.amount !== undefined ||
+        input.fundPoolId !== undefined
+      ) {
+        const user = await ctx.db.user.findUnique({
+          where: { email: ctx.user.email ?? undefined },
+          select: { role: true },
+        });
+        if (user?.role !== "Bookkeeper" && user?.role !== "Admin")
+          throw new TRPCError({
+            code: "FORBIDDEN",
+            message:
+              "Only bookkeepers and admins can change a grant's amount or fund pools",
+          });
+      }
       if (input.distributions !== undefined) {
         if (
           Object.keys(input).some(

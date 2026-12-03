@@ -31,11 +31,14 @@ export function GrantDistributions({ grant }: { grant: GrantDetailData }) {
   const [draft, setDraft] = useState<DraftRow[] | null>(null);
   const [version, setVersion] = useState(grant.updatedAt);
   const [error, setError] = useState<string | null>(null);
+  // grant.update only lets bookkeepers and admins move money between pools
+  const { data: me } = api.users.me.useQuery(undefined, { retry: false });
+  const canEdit = me?.role === "Bookkeeper" || me?.role === "Admin";
   const {
     data: pools,
     error: poolsError,
     isLoading: loadingPools,
-  } = api.fundPool.getAll.useQuery();
+  } = api.fundPool.getAll.useQuery(undefined, { enabled: canEdit });
   const utils = api.useUtils();
   const update = api.grant.update.useMutation({
     onSuccess: async () => {
@@ -90,15 +93,6 @@ export function GrantDistributions({ grant }: { grant: GrantDetailData }) {
         formatMoney(
           Number(row.original.amount) - Number(row.original.spentAmount),
         ),
-    },
-    {
-      id: "actions",
-      header: "",
-      cell: () => (
-        <Button variant="ghost" size="sm" onClick={() => start()}>
-          Edit
-        </Button>
-      ),
     },
   ];
   const patch = (key: string, changes: Partial<DraftRow>) =>
@@ -163,14 +157,18 @@ export function GrantDistributions({ grant }: { grant: GrantDetailData }) {
           data={grant.distributions}
           emptyMessage="This grant is not distributed to any fund pool."
         />
-        <Button
-          variant="outline"
-          onClick={() => {
-            start(true);
-          }}
-        >
-          Add distribution
-        </Button>
+        {canEdit && (
+          <div className="flex flex-wrap gap-2">
+            {grant.distributions.length > 0 && (
+              <Button variant="outline" onClick={() => start()}>
+                Edit
+              </Button>
+            )}
+            <Button variant="outline" onClick={() => start(true)}>
+              Add distribution
+            </Button>
+          </div>
+        )}
       </div>
     );
   return (

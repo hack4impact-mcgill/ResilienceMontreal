@@ -1,5 +1,6 @@
 import { TRPCError } from "@trpc/server";
 import { Prisma } from "~/generated/prisma/client";
+import { parseGrantMeta } from "~/lib/grant-meta";
 
 export type DistributionInput = {
   id?: number;
@@ -76,7 +77,7 @@ export async function saveGrantDistributions(
   const poolIds = [...new Set(next.map((row) => row.fundPoolId))];
   const pools = await tx.fundPool.findMany({
     where: { id: { in: poolIds } },
-    select: { id: true },
+    select: { id: true, category: true },
   });
   if (pools.length !== poolIds.length)
     throw new TRPCError({
@@ -136,9 +137,14 @@ export async function saveGrantDistributions(
         message: "Fund pool balance changed. Refresh and try again.",
       });
   }
+  // Keep the stored category label in step with the pools, as grant.create does
+  const meta = parseGrantMeta(grant.description);
+  meta.category = next
+    .map((row) => pools.find((p) => p.id === row.fundPoolId)?.category)
+    .join(" / ");
   return tx.grant.update({
     where: { id },
-    data: { updatedAt: new Date() },
+    data: { updatedAt: new Date(), description: JSON.stringify(meta) },
     include: { distributions: { include: { fundPool: true } } },
   });
 }

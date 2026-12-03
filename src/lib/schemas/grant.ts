@@ -91,6 +91,17 @@ export const createGrantFullSchema = z
 export const updateGrantFullSchema = z
   .object({
     id: z.coerce.number().int().positive("GrantID must be a positive integer"),
+    expectedUpdatedAt: z.coerce.date().optional(),
+    distributions: z
+      .array(
+        z.object({
+          id: z.number().int().positive().optional(),
+          fundPoolId: z.number().int().positive(),
+          amount: z.number().finite().positive().max(99999999.99),
+        }),
+      )
+      .min(1)
+      .optional(),
     organization: z.string().trim().min(1).optional(),
     category: z.string().trim().min(1).optional(),
     dateReceived: z.coerce.date().optional(),

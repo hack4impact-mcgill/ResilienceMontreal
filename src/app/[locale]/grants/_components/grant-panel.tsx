@@ -38,6 +38,8 @@ export function GrantPanel({
     retry: false,
     refetchOnWindowFocus: false,
   });
+  const { data: me } = api.users.me.useQuery(undefined, { retry: false });
+  const canMoveMoney = me?.role === "Bookkeeper" || me?.role === "Admin";
   const auditFields = useAuditFields(grant);
 
   const [draft, setDraftRaw] = React.useState<GrantDraft | null>(null);
@@ -105,7 +107,7 @@ export function GrantPanel({
   };
 
   const edit = draft
-    ? { draft, setDraft, fundPools: fundPools ?? [] }
+    ? { draft, setDraft, fundPools: fundPools ?? [], canMoveMoney }
     : undefined;
   const { fields, notes } = grant
     ? grantFields(grant, edit)
